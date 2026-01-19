@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html>
+ <body>
+	<script src="/socket.io/socket.io.js">
+	</script>
+
+	<script>
+
+    function canCardBePut(myCard) {
+      console.log(myCard, myCard.indexOf("number-color"));
+      if (myCard.indexOf("number-color") > -1) {
+        if (myCard[1].toLowerCase() == convert(document.getElementById("cardFieldSet").style["background-color"]) || myCard[0] == document.getElementById("cardNum").innerText) {
+          return true;
+        } else if (color_if_wild.toLowerCase() == convert(document.getElementById("cardFieldSet").style["background-color"])) {
+          return true;
+        }
+      } else if (myCard.indexOf("reverse-color") > -1) {
+        if (myCard[1].toLowerCase() == convert(document.getElementById("cardFieldSet").style["background-color"]) || "r" == document.getElementById("cardNum").innerText) {
+          return true;
+        } else if (color_if_wild.toLowerCase() == convert(document.getElementById("cardFieldSet").style["background-color"])) {
+          return true;
+        }
+      } else if (myCard.indexOf("plus2-color") > -1) {
+        if (myCard[1].toLowerCase() == convert(document.getElementById("cardFieldSet").style["background-color"]) || "+2" == document.getElementById("cardNum").innerText) {
+          return true;
+        } else if (color_if_wild.toLowerCase() == convert(document.getElementById("cardFieldSet").style["background-color"])) {
+          return true;
+        }
+      } else if (myCard.indexOf("skip-color") > -1) {
+        if (myCard[1].toLowerCase() == convert(document.getElementById("cardFieldSet").style["background-color"]) || "skip" == document.getElementById("cardNum").innerText) {
+          return true;
+        } else if (color_if_wild.toLowerCase() == convert(document.getElementById("cardFieldSet").style["background-color"])) {
+          return true;
+        }
+      } else if (myCard.indexOf("normal-wild") > -1) {
+        return true;
+      } else if (myCard.indexOf("plus4-wild") > -1) {
+        return true;
+      } else{
+        return false;
+      }
+    }
+
+    function removeAllBtns() {
+      for (let i = 0; i <= cardElements.length; i++) {
+        try {
+          document.getElementById(i + " placeCardBtn").remove();
+        } catch (TypeError) {
+          //
+        }
+      }
+    }
+
+    function convert(rgb) {
+      //This is just a function to convert an rgb value to a hex value
+
+      if (/^#[0-9A-F]{6}$/i.test(rgb)) return rgb;
+
+      rgb = rgb.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+
+      function hexCode(i) {
+          return ("0" + parseInt(i).toString(16)).slice(-2);
+      }
+      return "#" + hexCode(rgb[1]) + hexCode(rgb[2])
+              + hexCode(rgb[3]);
+    }
+
+    function makeButton(i, cardFieldSet) {
+      if (yourTurn) {
+        let placeCardBtn = document.createElement("button");
+        placeCardBtn.innerText = "Place card";
+        placeCardBtn.id = i + " placeCardBtn";
+        placeCardBtn.onclick = function(clicked) {
+          //console.log(cardElements[this.id.split(" ")[0]]);
+
+          selectedCard = cards[this.id.split(" ")[0]];
+          
+          try {
+            document.getElementById("placeCardPreview").remove();
+          } catch(TypeError) {
+            //
+          }
+
+          let placeCardPreview = document.createElement("fieldset");
+          placeCardPreview.id = "placeCardPreview";
+          placeCardPreview.style["position"] = "absolute";
+          placeCardPreview.style["left"] = "200px";
+          placeCardPreview.style["top"] = "80px";
+          placeCardPreview.style["background-color"] = cardElements[this.id.split(" ")[0]].style["background-color"];
+          let palceCardPreviewLabel = document.createElement("legend");
+          palceCardPreviewLabel.innerText = cardElements[this.id.split(" ")[0]].innerText.split("\n")[0];
+          placeCardPreview.appendChild(palceCardPreviewLabel);
+
+          let confirmOrder = document.createElement("button");
+          confirmOrder.innerText = "<------ confirm card";
+          confirmOrder.onclick = function() {
+            removeAllBtns();
+            try {
+              document.getElementById("placeCardPreview").remove();
+            } catch (TypeError) {
+              //
+            }
+            if (selectedCard[1] == "normal-wild" || selectedCard[1] == "plus4-wild") {
+              let color_picked = prompt("You picked a wild card. Please pick a color: ", "red");
+              socket.emit("move", [selectedCard, name, color_picked]);
+            } else {
+              socket.emit("move", [selectedCard, name]);
+            }
+            //user placed card in main stack, remove card from their stack
+            cardElements[cards.indexOf(selectedCard)].remove();
+            cardElements.splice(cards.indexOf(selectedCard), 1);
+            cards.splice(cards.indexOf(selectedCard), 1);
+            if (cardElements.length == 0) {
+              //user won, no cards, UNO!!!
+              console.log("you won!!");
+            }
+          }
+          placeCardPreview.appendChild(confirmOrder);
+          
+          document.body.appendChild(placeCardPreview);
+        };
+        cardFieldSet.appendChild(placeCardBtn);
+      }
+    }
+		function cardToMatch(myCards) {
+      myCards = myCards.split(" ");
+      let cardFieldSet = document.createElement("fieldset");
+
+      cardFieldSet.id = "cardFieldSet";
+
+      cardFieldSet.style["width"] = "100px";
+      cardFieldSet.style["height"] = "200px";
+
+      if (myCards.indexOf("number-color") > -1) {
+        let cardNum = document.createElement("legend");
+        cardNum.innerText = myCards[0];
+        cardNum.id = "cardNum";
+        cardFieldSet.style["background-color"] = myCards[1];
+        cardFieldSet.style["font-size"] = "30px";
+        cardFieldSet.appendChild(cardNum);
+      } else if (myCards.indexOf("reverse-color") > -1) {
+        let cardNum = document.createElement("legend");
+        cardNum.innerText = "r";
+        cardNum.id = "cardNum";
+        cardFieldSet.style["background-color"] = myCards[0];
+        cardFieldSet.style["font-size"] = "30px";
+        cardFieldSet.appendChild(cardNum);
+      } else if (myCards.indexOf("plus2-color") > -1) {
+        let cardNum = document.createElement("legend");
+        cardNum.innerText = "+2";
+        cardNum.id = "cardNum";
+        cardFieldSet.style["background-color"] = myCards[0];
+        cardFieldSet.style["font-size"] = "30px";
+        cardFieldSet.appendChild(cardNum);
+      } else if (myCards.indexOf("skip-color") > -1) {
+        let cardNum = document.createElement("legend");
+        cardNum.innerText = "skip";
+        cardNum.id = "cardNum";
+        cardFieldSet.style["background-color"] = myCards[0];
+        cardFieldSet.style["font-size"] = "30px";
+        cardFieldSet.appendChild(cardNum);
+      } else if (myCards.indexOf("normal-wild") > -1) {
+        let cardNum = document.createElement("legend");
+        cardNum.innerText = "wild";
+        cardNum.id = "cardNum";
+        cardFieldSet.style["background-color"] = "#000000";
+        cardFieldSet.style["font-size"] = "30px";
+        cardFieldSet.appendChild(cardNum);
+      } else if (myCards.indexOf("plus4-wild") > -1) {
+        let cardNum = document.createElement("legend");
+        cardNum.innerText = "+4";
+        cardNum.id = "cardNum";
+        cardFieldSet.style["background-color"] = "#000000";
+        cardFieldSet.style["font-size"] = "30px";
+        cardFieldSet.appendChild(cardNum);
+      }
+      document.body.appendChild(cardFieldSet);
+    }
+
+    function generateCards(myCards, isAdding) {
+      //PUT PERSONS CARDS
+      for (let i = 0; i < myCards.length; i++) {
+        let cardFieldSet = document.createElement("fieldset");
+
+        //canCardBePut(myCard);
+
+        if (myCards[i].indexOf("number-color") > -1) {
+          let cardNum = document.createElement("legend");
+          cardNum.innerText = myCards[i][0];
+          cardFieldSet.style["background-color"] = myCards[i][1];
+          cardFieldSet.style["font-size"] = "30px";
+          cardFieldSet.appendChild(cardNum);
+          //console.log((myCards[i][1]).toLowerCase(), convert(document.getElementById("cardFieldSet").style["background-color"]));
+          if (!isAdding) {
+            if (canCardBePut(myCards[i])) {
+              makeButton(cards.length, cardFieldSet);
+            }
+          }
+        } else if (myCards[i].indexOf("reverse-color") > -1) {
+          let cardNum = document.createElement("legend");
+          cardNum.innerText = "r";
+          cardFieldSet.style["background-color"] = myCards[i][0];
+          cardFieldSet.style["font-size"] = "30px";
+          cardFieldSet.appendChild(cardNum);
+          if (!isAdding) {
+            if (canCardBePut(myCards[i])) {
+              makeButton(cards.length, cardFieldSet);
+            }
+          }
+        } else if (myCards[i].indexOf("plus2-color") > -1) {
+          let cardNum = document.createElement("legend");
+          cardNum.innerText = "+2";
+          cardFieldSet.style["background-color"] = myCards[i][0];
+          cardFieldSet.style["font-size"] = "30px";
+          cardFieldSet.appendChild(cardNum);
+          if (!isAdding) {
+            if (canCardBePut(myCards[i])) {
+              makeButton(cards.length, cardFieldSet);
+            }
+          }
+        } else if (myCards[i].indexOf("skip-color") > -1) {
+          let cardNum = document.createElement("legend");
+          cardNum.innerText = "skip";
+          cardFieldSet.style["background-color"] = myCards[i][0];
+          cardFieldSet.style["font-size"] = "30px";
+          cardFieldSet.appendChild(cardNum);
+          if (!isAdding) {
+            if (canCardBePut(myCards[i])) {
+              makeButton(cards.length, cardFieldSet);
+            }
+          }
+        } else if (myCards[i].indexOf("normal-wild") > -1) {
+          let cardNum = document.createElement("legend");
+          cardNum.innerText = "wild";
+          cardFieldSet.style["background-color"] = "#000000";
+          cardFieldSet.style["font-size"] = "30px";
+          cardFieldSet.appendChild(cardNum);
+          if (!isAdding) {
+            makeButton(cards.length, cardFieldSet);
+          }
+        } else if (myCards[i].indexOf("plus4-wild") > -1) {
+          let cardNum = document.createElement("legend");
+          cardNum.innerText = "+4";
+          cardFieldSet.style["background-color"] = "#000000";
+          cardFieldSet.style["font-size"] = "30px";
+          cardFieldSet.appendChild(cardNum);
+          if (!isAdding) {
+            makeButton(cards.length, cardFieldSet);
+          }
+        }
+        cardElements.push(cardFieldSet);
+        cards.push(myCards[i]);
+        document.body.appendChild(cardFieldSet);
+      }
+    }
+	</script>
+
+	<script>
+    //START
+		var socket = io();
+    var yourTurn = false;
+    var cards = [];
+    var cardElements = [];
+    var selectedCard = "";
+    var color_if_wild = "";
+
+    let name = prompt("Please enter your name", "");
+    socket.emit("looking for match", name);
+    //"stop searching"
+    let waiting = document.createElement("h1");
+    waiting.innerText = "Looking for opponent... ";
+    waiting.id = "statusbar";
+    document.body.appendChild(waiting);
+    let stop_searching = document.createElement("button");
+    stop_searching.innerText = "Start game with {num} players"
+    stop_searching.onclick = function() {
+      socket.emit("stop searching", "");
+    }
+    document.body.appendChild(stop_searching);
+
+    socket.on("match found", function(msg) {
+      socket.emit("give my cards", "");
+    });
+    socket.on("here are your cards", function(msg) {
+      if (msg[2] == "first") {
+        yourTurn = true;
+        document.getElementById("statusbar").innerText = "Your turn!";
+      } else {
+        document.getElementById("statusbar").innerText = "Waiting for someone to move...";
+      }
+      cardToMatch(msg[1]);
+      generateCards(msg[0], false);
+    });
+
+    socket.on("move", function(msg) {
+      console.log('<----MOVE---->');
+      console.log(msg);
+      console.log('<----MOVE---->');
+
+      let cardFieldSet = document.getElementById("cardFieldSet");
+      let cardNum = document.getElementById("cardNum");
+      let myCards = msg[1];
+
+      if (myCards.indexOf("number-color") > -1) {
+        cardNum.innerText = myCards[0];
+        cardFieldSet.style["background-color"] = myCards[1];
+      } else if (myCards.indexOf("reverse-color") > -1) {
+        cardNum.innerText = "r";
+        cardFieldSet.style["background-color"] = myCards[0];
+      } else if (myCards.indexOf("plus2-color") > -1) {
+        cardNum.innerText = "+2";
+        cardFieldSet.style["background-color"] = myCards[0];
+
+
+      } else if (myCards.indexOf("skip-color") > -1) {
+        cardNum.innerText = "skip";
+        cardFieldSet.style["background-color"] = myCards[0];
+      } else if (myCards.indexOf("normal-wild") > -1) {
+        cardNum.innerText = "wild";
+        cardFieldSet.style["background-color"] = "#000000";
+      } else if (myCards.indexOf("plus4-wild") > -1) {
+        cardNum.innerText = "+4";
+        cardFieldSet.style["background-color"] = "#000000";
+      }
+
+      if (msg[0] == "your turn") {
+        yourTurn = true;
+        document.getElementById("statusbar").innerText = "Your turn MOVE ALREADY";
+        
+        if (msg[1][1] == "normal-wild" || msg[1][1] == "plus4-wild") {
+          //translate colors into hex value
+          if (msg[2] == "red") {
+            console.log("red");
+            color_if_wild = "#FF0000";
+          } else if (msg[2] == "blue") {
+            console.log("blue");
+            color_if_wild = "#0000FF";
+          } else if (msg[2] == "yellow") {
+            console.log("yellow");
+            color_if_wild = "#EEFF00";
+          } else if (msg[2] == "green") {
+            console.log("green");
+            color_if_wild = "#00FF00";
+          }
+        } else {
+          color_if_wild = "";
+        }
+
+        if (myCards.indexOf("plus2-color") > -1) {
+          generateCards(msg[2], true);
+        } else if (myCards.indexOf("plus4-wild") > -1) {
+          generateCards(msg[3], true);
+        }
+
+      } else {
+        yourTurn = false;
+        document.getElementById("statusbar").innerText = "Waiting for someone...";
+      }
+      if (yourTurn) {
+        let count = 0;
+        for (let i = 0; i < cardElements.length; i++) {
+          if (cards[i].indexOf("number-color") > -1) {
+            console.log(color_if_wild, convert(cardElements[i].style["background-color"]));
+            if ((cards[i][1]).toLowerCase() == convert(document.getElementById("cardFieldSet").style["background-color"]) || cards[i][0] == document.getElementById("cardNum").innerText) {
+              makeButton(i, cardElements[i]);
+              count += 1;
+            } else if ((color_if_wild).toLowerCase() == convert(cardElements[i].style["background-color"])) {
+              makeButton(i, cardElements[i]);
+              count += 1;
+            }
+          } else if (cards[i].indexOf("reverse-color") > -1) {
+            console.log(color_if_wild, convert(document.getElementById("cardFieldSet").style["background-color"]));
+            if ((cards[i][0]).toLowerCase() == convert(document.getElementById("cardFieldSet").style["background-color"]) || "r" == document.getElementById("cardNum").innerText) {
+              makeButton(i, cardElements[i]);
+              count += 1;
+            } else if ((color_if_wild).toLowerCase() == convert(cardElements[i].style["background-color"])) {
+              makeButton(i, cardElements[i]);
+              count += 1;
+            }
+          } else if (cards[i].indexOf("plus2-color") > -1) {
+            console.log(color_if_wild, convert(document.getElementById("cardFieldSet").style["background-color"]));
+            if ((cards[i][0]).toLowerCase() == convert(document.getElementById("cardFieldSet").style["background-color"]) || "+2" == document.getElementById("cardNum").innerText) {
+              makeButton(i, cardElements[i]);
+              count += 1;
+            } else if ((color_if_wild).toLowerCase() == convert(cardElements[i].style["background-color"])) {
+              makeButton(i, cardElements[i]);
+              count += 1;
+            }
+          } else if (cards[i].indexOf("skip-color") > -1) {
+            console.log(color_if_wild, convert(document.getElementById("cardFieldSet").style["background-color"]));
+            if ((cards[i][0]).toLowerCase() == convert(document.getElementById("cardFieldSet").style["background-color"]) || "skip" == document.getElementById("cardNum").innerText) {
+              makeButton(i, cardElements[i]);
+              count += 1;
+            } else if ((color_if_wild).toLowerCase() == convert(cardElements[i].style["background-color"])) {
+              makeButton(i, cardElements[i]);
+              count += 1;
+            }
+          } else if (cards[i].indexOf("normal-wild") > -1) {
+            makeButton(i, cardElements[i]);
+            count += 1;
+          } else if (cards[i].indexOf("plus4-wild") > -1) {
+            makeButton(i, cardElements[i]);
+            count += 1;
+          }
+        }
+
+        if (count == 0) {
+          console.log("you dont have any cards to put get a card from the stack");
+          socket.emit("give me extra card", "");
+        }
+
+      }
+
+    });
+
+
+    socket.on("here extra cards", function(msg) {
+      //console.log(msg.length);
+      let canCard = canCardBePut(msg[0]);
+      //console.log(canCard, msg);
+      generateCards(msg, true);
+
+      if (canCard) {
+        selectedCard = cardElements[cardElements.length];
+        try {
+          console.log(selectedCard.length);
+        } catch (TypeError) {
+          //
+        }
+        //user placed card in main stack, remove card from their stack
+        cardElements.splice(cards.indexOf(selectedCard), 1);
+        cards.splice(cards.indexOf(selectedCard), 1);
+      }
+
+      removeAllBtns();
+      try {
+        document.getElementById("placeCardPreview").remove();
+      } catch (TypeError) {
+        //
+      }
+
+      if (selectedCard[1] == "normal-wild" || selectedCard[1] == "plus4-wild") {
+        let color_picked = prompt("You picked a wild card. Please pick a color: ", "red");
+        socket.emit("move", [selectedCard, name, color_picked]);
+      } else {
+        socket.emit("move", [selectedCard, name]);
+      }
+    });
+
+	</script>
+
+</body>
+
+</html>
